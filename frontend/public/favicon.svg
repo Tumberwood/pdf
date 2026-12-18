@@ -1,0 +1,17 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <style>
+      .paper { fill: #f6f2ea; }
+      .sheet { fill: #fffdf9; stroke: #181614; stroke-width: 2.6; stroke-linejoin: round; }
+      .fold { fill: #efe8dc; stroke: #181614; stroke-width: 2.6; stroke-linejoin: round; }
+      .line { fill: #181614; }
+      .accent { fill: #e04028; }
+    </style>
+  </defs>
+  <rect class="paper" width="64" height="64" rx="16"/>
+  <path class="sheet" d="M18 12h19l9 9v29a2 2 0 0 1-2 2H18a2 2 0 0 1-2-2V14a2 2 0 0 1 2-2z"/>
+  <path class="fold" d="M37 12v9h9z"/>
+  <rect class="line" x="23" y="31" width="18" height="3.2" rx="1.6"/>
+  <rect class="line" x="23" y="38" width="12" height="3.2" rx="1.6"/>
+  <rect class="accent" x="37" y="38" width="4" height="3.2" rx="1.6"/>
+</svg>
