@@ -1,0 +1,356 @@
+<script setup>
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, RouterLink } from 'vue-router'
+import {
+  Check, CircleAlert, Download, Eye, LoaderCircle,
+  RotateCcw, ShieldCheck, UploadCloud,
+} from 'lucide-vue-next'
+import { findTool } from '../data/tools'
+import FileDropzone from '../components/FileDropzone.vue'
+import PagePreviewModal from '../components/PagePreviewModal.vue'
+import { formatBytes, useJobApi } from '../composables/useApi'
+
+const route = useRoute()
+const tool = computed(() => findTool(route.params.slug))
+const { loading, error, createJob, createPreview, pageUrl } = useJobApi()
+
+const files = ref([])
+const options = reactive({})
+const selectedPages = ref([])
+const perFilePages = reactive({})
+const previewState = reactive({ open: false, loading: false, data: null, file: null, index: -1 })
+const result = ref(null)
+const progress = ref(0)
+const progressMessage = ref('')
+const processError = ref('')
+
+const needsSelection = computed(() => Boolean(tool.value?.needsPages || tool.value?.perFilePages))
+const canProcess = computed(() => {
+  if (!tool.value || loading.value || result.value) return false
+  if (files.value.length < (tool.value.minFiles || 1)) return false
+  if (needsSelection.value) {
+    if (tool.value.perFilePages) return files.value.every((_, i) => (perFilePages[i] || []).length > 0)
+    return selectedPages.value.length > 0
+  }
+  return true
+})
+
+function initOptions() {
+  Object.keys(options).forEach((key) => delete options[key])
+  tool.value?.fields.forEach((field) => {
+    options[field.key] = field.default ?? ''
+  })
+}
+
+function visibleFields() {
+  return (tool.value?.fields || []).filter((field) => {
+    if (!field.showIf) return true
+    return String(options[field.showIf.key]) === String(field.showIf.value)
+  })
+}
+
+function resetAll() {
+  files.value = []
+  selectedPages.value = []
+  Object.keys(perFilePages).forEach((key) => delete perFilePages[key])
+  result.value = null
+  processError.value = ''
+  progress.value = 0
+  initOptions()
+}
+
+function stepState(index) {
+  if (index === 0) return files.value.length ? 'done' : 'active'
+  if (index === 1) return result.value ? 'done' : (files.value.length ? 'active' : 'todo')
+  return result.value ? 'done' : 'todo'
+}
+
+async function openPreview(file, index) {
+  previewState.open = true
+  previewState.loading = true
+  previewState.data = null
+  previewState.file = file
+  previewState.index = index
+  try {
+    previewState.data = await createPreview(file)
+    if (tool.value?.needsPages && selectedPages.value.length === 0) {
+      selectedPages.value = Array.from({ length: previewState.data.page_count }, (_, i) => i + 1)
+    }
+    if (tool.value?.perFilePages && !perFilePages[index]) {
+      perFilePages[index] = Array.from({ length: previewState.data.page_count }, (_, i) => i + 1)
+    }
+  } catch (err) {
+    previewState.open = false
+    processError.value = err.message
+  } finally {
+    previewState.loading = false
+  }
+}
+
+function readFileOption(field, event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+  if (file.size > 2 * 1024 * 1024) {
+    processError.value = 'Gambar tanda tangan maksimal 2 MB.'
+    event.target.value = ''
+    return
+  }
+  const reader = new FileReader()
+  reader.onload = () => { options[field.key] = String(reader.result) }
+  reader.readAsDataURL(file)
+}
+
+function applySelection(pages) {
+  const index = previewState.index
+  if (tool.value?.needsPages) selectedPages.value = pages
+  if (tool.value?.perFilePages && index >= 0) perFilePages[index] = pages
+  previewState.open = false
+}
+
+async function process() {
+  processError.value = ''
+  progress.value = 4
+  progressMessage.value = 'Mengunggah berkas'
+  const payload = { ...options }
+  if (tool.value?.needsPages && selectedPages.value.length) {
+    payload.pages = selectedPages.value.join(',')
+  }
+  if (tool.value?.perFilePages) {
+    payload.selection = JSON.stringify(
+      Object.fromEntries(files.value.map((file, index) => [file.name, (perFilePages[index] || []).map((page) => page - 1)])),
+    )
+  }
+  try {
+    const response = await createJob(tool.value.slug, files.value, payload, (state) => {
+      progress.value = state.progress || 0
+      progressMessage.value = state.message || 'Memproses'
+    })
+    result.value = response
+    progress.value = 100
+  } catch (err) {
+    processError.value = err.message || 'Pemrosesan gagal.'
+    progress.value = 0
+  }
+}
+
+watch(() => route.params.slug, resetAll, { immediate: true })
+onMounted(initOptions)
+</script>
+
+<template>
+  <main v-if="tool" class="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+    <nav class="flex items-center gap-2 text-[11px] text-muted" aria-label="Breadcrumb">
+      <RouterLink to="/" class="hover:text-content">Beranda</RouterLink>
+      <span class="text-border-strong">/</span>
+      <RouterLink to="/#tools" class="hover:text-content">Tools</RouterLink>
+      <span class="text-border-strong">/</span>
+      <span class="truncate text-content">{{ tool.name }}</span>
+    </nav>
+
+    <header v-reveal class="mt-6 flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex items-start gap-3.5">
+        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-md border border-border bg-surface text-muted">
+          <component :is="tool.icon" :size="18" :stroke-width="1.8" />
+        </span>
+        <div>
+          <p class="eyebrow">{{ tool.categoryName }}</p>
+          <h1 class="mt-1.5 text-[26px] font-semibold tracking-tight sm:text-[30px]">{{ tool.name }}</h1>
+          <p class="mt-2 max-w-xl text-[13px] leading-relaxed text-muted">{{ tool.desc }}</p>
+        </div>
+      </div>
+      <p class="inline-flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+        <ShieldCheck :size="14" class="text-success" /> Diproses sementara · tanpa watermark
+      </p>
+    </header>
+
+    <div v-reveal="{ delay: 80 }" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-[11px]">
+      <template v-for="(step, index) in ['Unggah berkas', 'Atur & proses', 'Unduh hasil']" :key="step">
+        <span
+          class="inline-flex items-center gap-1.5"
+          :class="[
+            stepState(index) === 'done' ? 'text-success' :
+            stepState(index) === 'active' ? 'font-medium text-content' : 'text-muted'
+          ]"
+        >
+          <Check v-if="stepState(index) === 'done'" :size="12" :stroke-width="3" />
+          <span v-else class="font-mono text-[10px]">0{{ index + 1 }}</span>
+          {{ step }}
+        </span>
+        <span v-if="index < 2" class="text-border-strong">/</span>
+      </template>
+    </div>
+
+    <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
+      <section v-reveal="{ delay: 120 }" class="panel min-w-0 rounded-lg">
+        <div class="flex items-center justify-between border-b border-border px-5 py-3">
+          <h2 class="text-[13px] font-semibold">Berkas</h2>
+          <span class="font-mono text-[10px] text-muted">{{ files.length }} / {{ tool.maxFiles || 20 }} file</span>
+        </div>
+        <div class="p-5">
+          <div v-if="!result">
+            <FileDropzone
+              :files="files"
+              :accept="tool.accept"
+              :multiple="tool.multiple"
+              :max-files="tool.maxFiles || 20"
+              @update:files="files = $event; processError = ''"
+              @preview="openPreview"
+            />
+
+            <div v-if="files.length && tool.accept.includes('.pdf')" class="mt-4 flex flex-wrap items-center gap-3">
+              <button type="button" class="btn-secondary !py-2 !text-[12px]" @click="openPreview(files[0], 0)">
+                <Eye :size="14" /> Pratinjau & pilih halaman
+              </button>
+              <span v-if="needsSelection" class="text-[11px] text-muted">Pilih halaman yang ingin diproses.</span>
+            </div>
+          </div>
+
+          <div v-else class="py-6 text-center">
+            <span class="mx-auto grid h-10 w-10 place-items-center rounded-full bg-success/10 text-success">
+              <Check :size="19" :stroke-width="2.5" />
+            </span>
+            <h2 class="mt-4 text-[16px] font-semibold">Berkas siap diunduh</h2>
+            <p class="mt-1 text-[12px] text-muted">{{ result.output.filename }} · {{ formatBytes(result.output.size) }}</p>
+            <div class="mt-5 flex flex-wrap justify-center gap-2">
+              <a class="btn-primary" :href="`/api/jobs/${result.jobId}/download`" download><Download :size="14" /> Unduh hasil</a>
+              <button type="button" class="btn-secondary" @click="resetAll"><RotateCcw :size="14" /> Proses file lain</button>
+            </div>
+            <p class="mt-4 text-[11px] text-muted">Tautan unduh otomatis nonaktif setelah 30 menit.</p>
+          </div>
+
+          <div v-if="loading" class="mt-5">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="inline-flex items-center gap-2 text-content">
+                <LoaderCircle :size="13" class="animate-spin text-accent" /> {{ progressMessage || 'Memproses' }}
+              </span>
+              <span class="font-mono text-muted">{{ progress }}%</span>
+            </div>
+            <div class="mt-2 h-1 overflow-hidden rounded-full bg-surface-3">
+              <div class="h-full rounded-full bg-accent transition-all duration-300" :style="{ width: `${progress}%` }" />
+            </div>
+          </div>
+
+          <div v-if="processError" class="mt-5 flex gap-2.5 rounded-md border border-danger/25 bg-danger/5 px-3.5 py-3 text-[12px] text-danger">
+            <CircleAlert :size="15" class="mt-0.5 shrink-0" />
+            <div>
+              <p class="font-semibold">Pemrosesan gagal</p>
+              <p class="mt-1 text-muted">{{ processError }}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="min-w-0 space-y-4">
+        <section v-reveal="{ delay: 180 }" class="panel rounded-lg">
+          <div class="border-b border-border px-5 py-3">
+            <h2 class="text-[13px] font-semibold">Pengaturan</h2>
+          </div>
+          <div class="p-5">
+            <p v-if="!visibleFields().length && !needsSelection" class="rounded-md bg-surface-2 px-3.5 py-3 text-[12px] leading-relaxed text-muted">
+              Tidak ada pengaturan tambahan. Unggah berkas lalu langsung jalankan proses.
+            </p>
+
+            <div v-for="field in visibleFields()" :key="field.key" class="mt-5 first:mt-0">
+              <label class="label">{{ field.label }}</label>
+
+              <select v-if="field.type === 'select'" v-model="options[field.key]" class="field">
+                <option v-for="item in field.options" :key="item.value" :value="item.value">{{ item.label }}</option>
+              </select>
+
+              <input
+                v-else-if="field.type === 'text' || field.type === 'password'"
+                v-model="options[field.key]"
+                :type="field.type === 'password' ? 'password' : 'text'"
+                class="field"
+                :placeholder="field.placeholder"
+              />
+
+              <input
+                v-else-if="field.type === 'number'"
+                v-model.number="options[field.key]"
+                type="number"
+                class="field"
+                :min="field.min"
+                :max="field.max"
+              />
+
+              <div v-else-if="field.type === 'file'" class="rounded-md border border-dashed border-border bg-surface-2/50 px-3.5 py-3">
+                <input
+                  type="file"
+                  class="w-full text-[11px] text-muted file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-2.5 file:py-1.5 file:text-[11px] file:font-medium file:text-content hover:file:border-border-strong"
+                  :accept="field.accept"
+                  @change="readFileOption(field, $event)"
+                />
+                <p v-if="options[field.key]" class="mt-2 text-[11px] text-success">Gambar siap digunakan.</p>
+              </div>
+
+              <div v-else-if="field.type === 'radio'" class="grid gap-2">
+                <label
+                  v-for="item in field.options"
+                  :key="item.value"
+                  class="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 text-[12px] transition-colors"
+                  :class="options[field.key] === item.value ? 'border-accent bg-accent/[0.04]' : 'border-border hover:border-border-strong'"
+                >
+                  <input v-model="options[field.key]" type="radio" :value="item.value" class="mt-0.5 accent-accent" />
+                  <span class="min-w-0">
+                    <span class="block font-medium">{{ item.label }}</span>
+                    <span class="mt-0.5 block text-[11px] text-muted">{{ item.hint }}</span>
+                  </span>
+                </label>
+              </div>
+
+              <p v-if="field.hint" class="mt-1.5 text-[11px] text-muted">{{ field.hint }}</p>
+            </div>
+
+            <div v-if="needsSelection" class="mt-5 border-t border-border pt-5">
+              <label class="label">Halaman dipilih</label>
+              <div class="rounded-md bg-surface-2 px-3.5 py-3 text-[12px] text-muted">
+                <p v-if="tool.perFilePages">
+                  <template v-for="(file, index) in files" :key="index">
+                    <span class="block truncate">{{ file.name }}: {{ (perFilePages[index] || []).length }} halaman</span>
+                  </template>
+                </p>
+                <p v-else>{{ selectedPages.length ? `${selectedPages.length} halaman dipilih` : 'Belum ada halaman dipilih' }}</p>
+              </div>
+            </div>
+
+            <button type="button" class="btn-primary mt-6 w-full" :disabled="!canProcess" @click="process">
+              <LoaderCircle v-if="loading" :size="14" class="animate-spin" />
+              <UploadCloud v-else :size="14" />
+              {{ loading ? 'Memproses...' : result ? 'Selesai' : 'Mulai proses' }}
+            </button>
+            <p class="mt-2.5 text-center text-[10px] text-muted">Gratis · Tanpa pendaftaran · Hasil tanpa watermark</p>
+          </div>
+        </section>
+
+        <section v-reveal="{ delay: 240 }" class="rounded-lg border border-border bg-surface-2/50 px-5 py-4 text-[11px] leading-relaxed text-muted">
+          <h3 class="mb-1 text-[12px] font-semibold text-content">Catatan privasi</h3>
+          Berkas Anda diberi nama acak, diproses dalam lingkungan terisolasi, dan dihapus otomatis setelah selesai atau setelah 30 menit. Tidak ada berkas yang disimpan permanen.
+        </section>
+      </aside>
+    </div>
+
+    <Transition name="modal">
+      <PagePreviewModal
+        v-if="previewState.open"
+        :file="previewState.file"
+        :preview="previewState.data"
+        :page-url="pageUrl"
+        :selected="tool.perFilePages ? (perFilePages[previewState.index] || []) : selectedPages"
+        :selectable="needsSelection"
+        :loading="previewState.loading"
+        @close="previewState.open = false"
+        @apply="applySelection"
+      />
+    </Transition>
+  </main>
+
+  <main v-else class="mx-auto grid max-w-xl place-items-center px-4 py-24 text-center">
+    <div>
+      <p class="eyebrow">Tool tidak tersedia</p>
+      <h1 class="mt-3 text-[22px] font-semibold tracking-tight">Halaman yang Anda cari tidak tersedia</h1>
+      <p class="mt-2 text-[13px] text-muted">Tool yang diminta belum tersedia atau sudah dipindahkan.</p>
+      <RouterLink to="/#tools" class="btn-primary mt-6">Lihat semua tools</RouterLink>
+    </div>
+  </main>
+</template>
