@@ -26,6 +26,18 @@ const processError = ref('')
 
 const needsSelection = computed(() => Boolean(tool.value?.needsPages || tool.value?.perFilePages))
 const isOrganize = computed(() => tool.value?.slug === 'organize')
+const isCompress = computed(() => tool.value?.slug === 'compress')
+const sourceFile = computed(() => files.value[0] || null)
+const sourceKb = computed(() => (sourceFile.value?.size || 0) / 1024)
+const resultKb = computed(() => (result.value?.output?.size || 0) / 1024)
+
+function formatKb(kb) {
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(kb)
+}
+
+function estimateKb(percent) {
+  return sourceKb.value * (Number(percent) / 100)
+}
 const canProcess = computed(() => {
   if (!tool.value || loading.value || result.value) return false
   if (files.value.length < (tool.value.minFiles || 1)) return false
@@ -218,6 +230,10 @@ onMounted(initOptions)
             </span>
             <h2 class="mt-4 text-[16px] font-semibold">Berkas siap diunduh</h2>
             <p class="mt-1 text-[12px] text-muted">{{ result.output.filename }} · {{ formatBytes(result.output.size) }}</p>
+            <p v-if="isCompress && sourceKb" class="mt-1 text-[11px] text-muted">
+              {{ formatKb(sourceKb) }} KB → {{ formatKb(resultKb) }} KB
+              <span class="font-mono text-success">({{ Math.round((resultKb / sourceKb) * 100) }}% dari ukuran awal)</span>
+            </p>
             <div class="mt-5 flex flex-wrap justify-center gap-2">
               <a class="btn-primary" :href="`/api/jobs/${result.jobId}/download`" download><Download :size="14" /> Unduh hasil</a>
               <button type="button" class="btn-secondary" @click="resetAll"><RotateCcw :size="14" /> Proses file lain</button>
@@ -291,19 +307,28 @@ onMounted(initOptions)
                 <p v-if="options[field.key]" class="mt-2 text-[11px] text-success">Gambar siap digunakan.</p>
               </div>
 
-              <div v-else-if="field.type === 'radio'" class="grid gap-2">
-                <label
-                  v-for="item in field.options"
-                  :key="item.value"
-                  class="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 text-[12px] transition-colors"
-                  :class="options[field.key] === item.value ? 'border-accent bg-accent/[0.04]' : 'border-border hover:border-border-strong'"
-                >
-                  <input v-model="options[field.key]" type="radio" :value="item.value" class="mt-0.5 accent-accent" />
-                  <span class="min-w-0">
-                    <span class="block font-medium">{{ item.label }}</span>
-                    <span class="mt-0.5 block text-[11px] text-muted">{{ item.hint }}</span>
-                  </span>
-                </label>
+              <div v-else-if="field.type === 'radio'">
+                <p v-if="field.estimate && sourceFile" class="mb-2 text-[11px] text-muted">
+                  Ukuran awal: <span class="font-mono text-content">{{ formatKb(sourceKb) }} KB</span>
+                </p>
+                <div class="grid gap-2">
+                  <label
+                    v-for="item in field.options"
+                    :key="item.value"
+                    class="flex cursor-pointer items-start gap-2.5 rounded-md border px-3 py-2.5 text-[12px] transition-colors"
+                    :class="options[field.key] === item.value ? 'border-accent bg-accent/[0.04]' : 'border-border hover:border-border-strong'"
+                  >
+                    <input v-model="options[field.key]" type="radio" :value="item.value" class="mt-0.5 accent-accent" />
+                    <span class="min-w-0">
+                      <span class="block font-medium">{{ item.label }}</span>
+                      <span class="mt-0.5 block text-[11px] text-muted">{{ item.hint }}</span>
+                      <span v-if="field.estimate && sourceFile" class="mt-0.5 block font-mono text-[10px] text-accent">± {{ formatKb(estimateKb(item.value)) }} KB</span>
+                    </span>
+                  </label>
+                </div>
+                <p v-if="field.estimate && sourceFile" class="mt-1.5 text-[10px] leading-relaxed text-muted">
+                  Perkiraan ukuran akhir dari ukuran awal; hasil bisa berbeda tergantung isi PDF.
+                </p>
               </div>
 
               <p v-if="field.hint" class="mt-1.5 text-[11px] text-muted">{{ field.hint }}</p>

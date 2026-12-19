@@ -9,6 +9,10 @@ from app.services.base import Progress, no_progress, pdf_document
 from app.utils.errors import ToolError
 
 LEVELS = {
+    "40": (72, 45),
+    "60": (110, 65),
+    "80": (160, 82),
+    # Alias lama tetap diterima agar job lama tidak gagal.
     "low": (72, 45),
     "medium": (110, 65),
     "high": (160, 82),

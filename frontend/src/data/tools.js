@@ -33,7 +33,7 @@ export const categories = [
     color: 'from-emerald-500 to-teal-500',
     tools: [
       { slug: 'compress', name: 'Kompres PDF', desc: 'Perkecil ukuran file tanpa kehilangan isi.', icon: Gauge, keywords: 'kompres kecil compress', enabled: true, multiple: false, accept: '.pdf', fields: [
-        { key: 'level', label: 'Tingkat kompresi', type: 'radio', default: 'medium', options: [{ value: 'low', label: 'Maksimal', hint: 'Ukuran terkecil' }, { value: 'medium', label: 'Seimbang', hint: 'Ukuran & kualitas' }, { value: 'high', label: 'Ringan', hint: 'Kualitas terbaik' }] },
+        { key: 'level', label: 'Tingkat kompresi', type: 'radio', default: '60', estimate: true, options: [{ value: '40', label: '40%', hint: 'Ukuran terkecil' }, { value: '60', label: '60%', hint: 'Ukuran & kualitas' }, { value: '80', label: '80%', hint: 'Kualitas terbaik' }] },
       ] },
       { slug: 'repair', name: 'Perbaiki PDF', desc: 'Pulihkan PDF yang rusak atau korup.', icon: Wrench, keywords: 'perbaiki repair rusak', enabled: true, multiple: false, accept: '.pdf', fields: [] },
       { slug: 'optimize', name: 'Optimalkan PDF', desc: 'Bersihkan struktur PDF untuk web.', icon: Sparkles, keywords: 'optimasi web linearize', enabled: true, multiple: false, accept: '.pdf', fields: [] },
