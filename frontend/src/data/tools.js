@@ -18,7 +18,7 @@ export const categories = [
         { key: 'ranges', label: 'Rentang halaman', type: 'text', placeholder: '1-3, 4-6, 9', hint: 'Contoh: 1-3, 4-6, 9', showIf: { key: 'mode', value: 'ranges' } },
         { key: 'every', label: 'Halaman per berkas', type: 'number', default: 2, min: 1, max: 500, showIf: { key: 'mode', value: 'every' } },
       ] },
-      { slug: 'organize', name: 'Atur Halaman', desc: 'Ubah urutan halaman dengan mudah.', icon: LayoutGrid, keywords: 'urutan susun reorder', enabled: true, multiple: false, accept: '.pdf', fields: [{ key: 'order', label: 'Urutan baru', type: 'text', placeholder: '3,1,2', hint: 'Tulis setiap nomor halaman sekali, dipisah koma.' }] },
+      { slug: 'organize', name: 'Atur Halaman', desc: 'Ubah urutan halaman dengan mudah.', icon: LayoutGrid, keywords: 'urutan susun reorder', enabled: true, multiple: false, accept: '.pdf', fields: [{ key: 'order', label: 'Urutan baru', type: 'text', placeholder: '3,1,2', hint: 'Tulis tiap nomor halaman sekali, dipisah koma. Atau geser halaman di pratinjau.' }] },
       { slug: 'rotate', name: 'Putar PDF', desc: 'Putar seluruh atau sebagian halaman.', icon: RotateCw, keywords: 'rotasi putar', enabled: true, multiple: false, accept: '.pdf', fields: [
         { key: 'angle', label: 'Arah putaran', type: 'select', default: '90', options: [{ value: '90', label: '90 derajat kanan' }, { value: '180', label: '180 derajat' }, { value: '270', label: '90 derajat kiri' }] },
       ] },

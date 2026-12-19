@@ -25,6 +25,7 @@ const progressMessage = ref('')
 const processError = ref('')
 
 const needsSelection = computed(() => Boolean(tool.value?.needsPages || tool.value?.perFilePages))
+const isOrganize = computed(() => tool.value?.slug === 'organize')
 const canProcess = computed(() => {
   if (!tool.value || loading.value || result.value) return false
   if (files.value.length < (tool.value.minFiles || 1)) return false
@@ -104,6 +105,11 @@ function applySelection(pages) {
   const index = previewState.index
   if (tool.value?.needsPages) selectedPages.value = pages
   if (tool.value?.perFilePages && index >= 0) perFilePages[index] = pages
+  previewState.open = false
+}
+
+function applyOrder(order) {
+  options.order = order
   previewState.open = false
 }
 
@@ -199,9 +205,10 @@ onMounted(initOptions)
 
             <div v-if="files.length && tool.accept.includes('.pdf')" class="mt-4 flex flex-wrap items-center gap-3">
               <button type="button" class="btn-secondary !py-2 !text-[12px]" @click="openPreview(files[0], 0)">
-                <Eye :size="14" /> Pratinjau & pilih halaman
+                <Eye :size="14" /> {{ isOrganize ? 'Pratinjau & geser halaman' : 'Pratinjau & pilih halaman' }}
               </button>
               <span v-if="needsSelection" class="text-[11px] text-muted">Pilih halaman yang ingin diproses.</span>
+              <span v-else-if="isOrganize" class="text-[11px] text-muted">Geser halaman di pratinjau atau isi "Urutan baru".</span>
             </div>
           </div>
 
@@ -339,8 +346,11 @@ onMounted(initOptions)
         :selected="tool.perFilePages ? (perFilePages[previewState.index] || []) : selectedPages"
         :selectable="needsSelection"
         :loading="previewState.loading"
+        :reorderable="isOrganize"
+        :order="options.order || ''"
         @close="previewState.open = false"
         @apply="applySelection"
+        @apply-order="applyOrder"
       />
     </Transition>
   </main>
