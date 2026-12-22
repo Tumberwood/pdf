@@ -71,9 +71,11 @@ function closeSearch() {
         </div>
       </div>
 
-      <button class="icon-btn" type="button" :aria-label="theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'" @click="toggleTheme">
-        <Sun v-if="theme === 'dark'" :size="17" />
-        <Moon v-else :size="17" />
+      <button class="icon-btn theme-toggle" type="button" :aria-label="theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'" @click="toggleTheme">
+        <span class="theme-icon" :class="theme === 'dark' ? 'is-dark' : 'is-light'" aria-hidden="true">
+          <Sun class="theme-sun" :size="17" />
+          <Moon class="theme-moon" :size="17" />
+        </span>
       </button>
 
       <button class="icon-btn md:hidden" type="button" aria-label="Buka menu" @click="mobileOpen = !mobileOpen">

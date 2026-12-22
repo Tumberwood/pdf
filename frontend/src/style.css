@@ -161,6 +161,135 @@ body {
 .icon-btn:hover svg {
   transform: rotate(16deg) scale(1.06);
 }
+.icon-btn.theme-toggle:hover svg {
+  transform: none;
+}
+
+/* ---------- Theme toggle icon (sun/moon morph) ---------- */
+.theme-toggle {
+  position: relative;
+}
+.theme-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+}
+.theme-sun,
+.theme-moon {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  transform-origin: 50% 50%;
+}
+.theme-icon.is-light .theme-sun {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.35);
+}
+.theme-icon.is-light .theme-moon {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+.theme-icon.is-dark .theme-sun {
+  opacity: 1;
+  transform: rotate(0deg) scale(1);
+}
+.theme-icon.is-dark .theme-moon {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.35);
+}
+.theme-toggle:hover .theme-icon.is-light .theme-moon {
+  transform: rotate(-18deg) scale(1.05);
+}
+.theme-toggle:hover .theme-icon.is-dark .theme-sun {
+  transform: rotate(18deg) scale(1.05);
+}
+
+/* ---------- Circular reveal theme transition ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+  clip-path: circle(0px at var(--theme-x, 50%) var(--theme-y, 0px));
+  animation: theme-circle-reveal 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes theme-circle-reveal {
+  to {
+    clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 0px));
+  }
+}
+
+/* Fallback overlay (when View Transitions API is unavailable) */
+.theme-reveal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  clip-path: circle(0px at var(--theme-x, 50%) var(--theme-y, 0px));
+  transition: clip-path 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: clip-path;
+}
+.theme-reveal-overlay.is-expanding {
+  clip-path: circle(var(--theme-r, 150vmax) at var(--theme-x, 50%) var(--theme-y, 0px));
+}
+.theme-reveal-overlay.is-fading {
+  transition: opacity 220ms ease;
+  opacity: 0;
+}
+
+/* Smooth color sync for theme-dependent UI */
+body,
+header,
+footer,
+.card,
+.panel,
+.field,
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.icon-btn,
+.nav-link,
+.tool-row,
+.paper-sheet,
+.sheet-lines span {
+  transition-property: background-color, border-color, color, box-shadow, fill, stroke;
+  transition-duration: 420ms;
+  transition-timing-function: ease;
+}
+/* Keep existing transform/hover transitions working by not overriding them where defined */
+.btn-primary,
+.btn-secondary {
+  transition-property: transform, background-color, border-color, box-shadow, color;
+  transition-duration: 0.25s, 420ms, 420ms, 0.25s, 420ms;
+}
+.tool-row {
+  transition-property: transform, background-color, border-color, color;
+  transition-duration: 0.38s, 420ms, 420ms, 420ms;
+}
+.nav-link {
+  transition-property: color, background-color, border-color;
+  transition-duration: 420ms, 420ms, 420ms;
+}
+.icon-btn {
+  transition-property: color, background-color, border-color;
+  transition-duration: 420ms, 420ms, 420ms;
+}
+
+/* During fallback commit, force smooth color change */
+.theme-color-sync,
+.theme-color-sync *,
+.theme-color-sync *::before,
+.theme-color-sync *::after {
+  transition: background-color 420ms ease, color 420ms ease, border-color 420ms ease, box-shadow 420ms ease, fill 420ms ease, stroke 420ms ease !important;
+}
 
 /* ---------- Kinetic paper hero ---------- */
 .kinetic-hero {
