@@ -67,23 +67,29 @@ export const categories = [
     description: 'Tambahkan detail dan keamanan dokumen.',
     color: 'from-fuchsia-500 to-pink-500',
     tools: [
-      { slug: 'page-numbers', name: 'Nomor Halaman', desc: 'Tambahkan penomoran di posisi pilihan.', icon: Hash, keywords: 'nomor halaman page number', enabled: true, multiple: false, accept: '.pdf', fields: [
+      { slug: 'page-numbers', name: 'Nomor Halaman', desc: 'Tambahkan penomoran di posisi pilihan.', icon: Hash, keywords: 'nomor halaman page number romawi', enabled: true, multiple: false, accept: '.pdf', needsPages: true, fields: [
+        { key: 'format', label: 'Format nomor', type: 'select', default: 'arabic', options: [{ value: 'arabic', label: 'Angka biasa (1, 2, 3)' }, { value: 'roman_lower', label: 'Romawi kecil (i, ii, iii)' }, { value: 'roman_upper', label: 'Romawi besar (I, II, III)' }] },
         { key: 'position', label: 'Posisi', type: 'select', default: 'bottom-center', options: [{ value: 'bottom-center', label: 'Bawah tengah' }, { value: 'bottom-right', label: 'Bawah kanan' }, { value: 'bottom-left', label: 'Bawah kiri' }, { value: 'top-center', label: 'Atas tengah' }, { value: 'top-right', label: 'Atas kanan' }] },
-        { key: 'start', label: 'Nomor awal', type: 'number', default: 1, min: 0, max: 9999 },
+        { key: 'start', label: 'Nomor awal', type: 'number', default: 1, min: 1, max: 9999 },
         { key: 'prefix', label: 'Awalan teks', type: 'text', placeholder: 'Halaman ' },
         { key: 'fontSize', label: 'Ukuran font', type: 'number', default: 11, min: 6, max: 72 },
       ] },
-      { slug: 'watermark', name: 'Tanda Air', desc: 'Sisipkan teks transparan di setiap halaman.', icon: Droplets, keywords: 'watermark tanda air', enabled: true, multiple: false, accept: '.pdf', fields: [
-        { key: 'text', label: 'Teks tanda air', type: 'text', placeholder: 'KONFIDENSIAL' },
-        { key: 'fontSize', label: 'Ukuran teks', type: 'number', default: 48, min: 8, max: 200 },
+      { slug: 'watermark', name: 'Watermark', desc: 'Tambahkan watermark teks atau gambar ke PDF.', icon: Droplets, keywords: 'watermark tanda air logo', enabled: true, multiple: false, accept: '.pdf', needsPages: true, fields: [
+        { key: 'mode', label: 'Jenis watermark', type: 'select', default: 'text', options: [{ value: 'text', label: 'Teks' }, { value: 'image', label: 'Gambar' }] },
+        { key: 'text', label: 'Teks watermark', type: 'text', placeholder: 'KONFIDENSIAL', showIf: { key: 'mode', value: 'text' } },
+        { key: 'imageData', label: 'Gambar watermark (PNG/JPG)', type: 'file', accept: '.png,.jpg,.jpeg', showIf: { key: 'mode', value: 'image' } },
+        { key: 'fontSize', label: 'Ukuran teks', type: 'number', default: 48, min: 8, max: 200, showIf: { key: 'mode', value: 'text' } },
+        { key: 'color', label: 'Warna teks', type: 'text', placeholder: '#7A7F99', showIf: { key: 'mode', value: 'text' } },
+        { key: 'imageScale', label: 'Ukuran gambar (%)', type: 'number', default: 35, min: 5, max: 100, showIf: { key: 'mode', value: 'image' } },
         { key: 'opacity', label: 'Opasitas (0,02 - 1)', type: 'number', default: 0.2, min: 0.02, max: 1 },
-        { key: 'angle', label: 'Sudut', type: 'select', default: '45', options: [{ value: '0', label: 'Mendatar' }, { value: '45', label: 'Miring 45 derajat' }, { value: '90', label: 'Vertikal' }, { value: '135', label: 'Miring 135 derajat' }] },
+        { key: 'angle', label: 'Rotasi', type: 'select', default: '45', options: [{ value: '0', label: '0 derajat' }, { value: '45', label: '45 derajat' }, { value: '90', label: '90 derajat' }, { value: '135', label: '135 derajat' }] },
+        { key: 'position', label: 'Posisi', type: 'select', default: 'center', options: [{ value: 'center', label: 'Tengah' }, { value: 'top-left', label: 'Atas kiri' }, { value: 'top-right', label: 'Atas kanan' }, { value: 'bottom-left', label: 'Bawah kiri' }, { value: 'bottom-right', label: 'Bawah kanan' }] },
       ] },
       { slug: 'protect', name: 'Lindungi PDF', desc: 'Enkripsi PDF dengan password.', icon: LockKeyhole, keywords: 'password lindungi enkripsi', enabled: true, multiple: false, accept: '.pdf', fields: [
         { key: 'password', label: 'Password', type: 'password', placeholder: 'Minimal 4 karakter' },
         { key: 'ownerPassword', label: 'Password pemilik (opsional)', type: 'password', placeholder: 'Untuk akses penuh' },
       ] },
-      { slug: 'unlock', name: 'Buka Kunci PDF', desc: 'Hapus proteksi dengan password.', icon: KeyRound, keywords: 'unlock buka kunci password', enabled: true, multiple: false, accept: '.pdf', fields: [{ key: 'password', label: 'Password PDF', type: 'password', placeholder: 'Masukkan password' }] },
+      { slug: 'unlock', name: 'Buka Kunci PDF', desc: 'Hapus proteksi PDF. Password hanya diperlukan jika file memang terenkripsi.', icon: KeyRound, keywords: 'unlock buka kunci password', enabled: true, multiple: false, accept: '.pdf', fields: [{ key: 'password', label: 'Password PDF (jika diminta)', type: 'password', placeholder: 'Kosongkan jika PDF tidak pakai password buka' }] },
       { slug: 'sign', name: 'Tanda Tangan', desc: 'Tempatkan tanda tangan visual di PDF.', icon: PenLine, keywords: 'tanda tangan sign', enabled: true, multiple: false, accept: '.pdf', fields: [
         { key: 'text', label: 'Nama penandatangan', type: 'text', placeholder: 'Nama Anda' },
         { key: 'imageData', label: 'Gambar tanda tangan (opsional)', type: 'file', accept: '.png,.jpg,.jpeg' },

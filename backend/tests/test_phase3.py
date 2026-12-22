@@ -33,10 +33,15 @@ def test_organize_remove_extract():
             assert doc.page_count == 4
             assert "P page 4" in doc[0].get_text()
 
-        removed = run_job(client, "remove", [("files", ("doc.pdf", original, "application/pdf"))], {"pages": "2,4"})
+        # pages = halaman yang DIPERTAHANKAN (centang = simpan)
+        removed = run_job(client, "remove", [("files", ("doc.pdf", original, "application/pdf"))], {"pages": "1,3"})
         with fitz.open(stream=download_pdf(client, removed), filetype="pdf") as doc:
             assert doc.page_count == 2
-            assert "P page 2" not in "".join(page.get_text() for page in doc)
+            text = "".join(page.get_text() for page in doc)
+            assert "P page 1" in text
+            assert "P page 3" in text
+            assert "P page 2" not in text
+            assert "P page 4" not in text
 
         extracted = run_job(client, "extract", [("files", ("doc.pdf", original, "application/pdf"))], {"pages": "2-3"})
         with fitz.open(stream=download_pdf(client, extracted), filetype="pdf") as doc:

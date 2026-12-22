@@ -33,7 +33,7 @@ import { Combine } from 'lucide-vue-next'
             <h3 class="eyebrow">Tentang</h3>
             <div class="mt-3 grid gap-2 text-[12px]">
               <RouterLink to="/#cara-kerja" class="text-muted hover:text-content">Cara kerja</RouterLink>
-              <RouterLink to="/#tools" class="text-muted hover:text-content">Semua tools</RouterLink>
+              <RouterLink to="/tools" class="text-muted hover:text-content">Semua tools</RouterLink>
             </div>
           </div>
         </div>

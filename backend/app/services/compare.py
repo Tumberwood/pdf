@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.services.base import Progress, no_progress, pdf_document
 from app.utils.docgen import create_pdf
+from app.utils.errors import ToolError
 
 
 def run(inputs: list[Path], options: dict, output_dir: Path, progress: Progress = no_progress) -> Path:

@@ -28,6 +28,7 @@ const needsSelection = computed(() => Boolean(tool.value?.needsPages || tool.val
 const isOrganize = computed(() => tool.value?.slug === 'organize')
 const isCompress = computed(() => tool.value?.slug === 'compress')
 const isRemove = computed(() => tool.value?.slug === 'remove')
+const isUnlock = computed(() => tool.value?.slug === 'unlock')
 const sourceFile = computed(() => files.value[0] || null)
 const sourceKb = computed(() => (sourceFile.value?.size || 0) / 1024)
 const resultKb = computed(() => (result.value?.output?.size || 0) / 1024)
@@ -199,7 +200,7 @@ onBeforeUnmount(clearResultPreview)
     <nav class="flex items-center gap-2 text-[11px] text-muted" aria-label="Breadcrumb">
       <RouterLink to="/" class="hover:text-content">Beranda</RouterLink>
       <span class="text-border-strong">/</span>
-      <RouterLink to="/#tools" class="hover:text-content">Tools</RouterLink>
+      <RouterLink to="/tools" class="hover:text-content">Tools</RouterLink>
       <span class="text-border-strong">/</span>
       <span class="truncate text-content">{{ tool.name }}</span>
     </nav>
@@ -457,7 +458,7 @@ onBeforeUnmount(clearResultPreview)
       <p class="eyebrow">Tool tidak tersedia</p>
       <h1 class="mt-3 text-[22px] font-semibold tracking-tight">Halaman yang Anda cari tidak tersedia</h1>
       <p class="mt-2 text-[13px] text-muted">Tool yang diminta belum tersedia atau sudah dipindahkan.</p>
-      <RouterLink to="/#tools" class="btn-primary mt-6">Lihat semua tools</RouterLink>
+      <RouterLink to="/tools" class="btn-primary mt-6">Lihat semua tools</RouterLink>
     </div>
   </main>
 </template>

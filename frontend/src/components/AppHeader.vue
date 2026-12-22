@@ -39,7 +39,7 @@ function closeSearch() {
 
       <nav class="ml-5 hidden items-center gap-0.5 md:flex" aria-label="Navigasi utama">
         <RouterLink to="/" class="nav-link" :class="{ '!text-content': route.name === 'home' }">Beranda</RouterLink>
-        <RouterLink to="/#tools" class="nav-link">Semua tools</RouterLink>
+        <RouterLink to="/tools" class="nav-link">Semua tools</RouterLink>
         <RouterLink to="/#cara-kerja" class="nav-link">Cara kerja</RouterLink>
       </nav>
 
@@ -89,7 +89,7 @@ function closeSearch() {
       </div>
       <nav class="grid gap-0.5" aria-label="Navigasi seluler">
         <RouterLink to="/" class="btn-ghost justify-start" @click="mobileOpen = false">Beranda</RouterLink>
-        <RouterLink to="/#tools" class="btn-ghost justify-start" @click="mobileOpen = false">Semua tools</RouterLink>
+        <RouterLink to="/tools" class="btn-ghost justify-start" @click="mobileOpen = false">Semua tools</RouterLink>
         <RouterLink to="/#cara-kerja" class="btn-ghost justify-start" @click="mobileOpen = false">Cara kerja</RouterLink>
       </nav>
     </div>
