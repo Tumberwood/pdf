@@ -29,11 +29,100 @@ const isOrganize = computed(() => tool.value?.slug === 'organize')
 const isCompress = computed(() => tool.value?.slug === 'compress')
 const isRemove = computed(() => tool.value?.slug === 'remove')
 const isUnlock = computed(() => tool.value?.slug === 'unlock')
+const isSign = computed(() => tool.value?.slug === 'sign')
 const sourceFile = computed(() => files.value[0] || null)
 const sourceKb = computed(() => (sourceFile.value?.size || 0) / 1024)
 const resultKb = computed(() => (result.value?.output?.size || 0) / 1024)
 const resultUrl = ref('')
 const resultPreviewError = ref('')
+
+const signPreview = ref(null)
+const signPage = ref(1)
+const signStage = ref(null)
+const signPlacement = ref({ x: 0.62, y: 0.82, w: 0.28, h: 0.1 })
+const signDrag = ref(null)
+const signImageNatural = ref({ w: 1, h: 1 })
+
+const signBoxStyle = computed(() => ({
+  left: `${signPlacement.value.x * 100}%`,
+  top: `${signPlacement.value.y * 100}%`,
+  width: `${signPlacement.value.w * 100}%`,
+  height: `${signPlacement.value.h * 100}%`,
+}))
+const hasSignatureContent = computed(() => Boolean((options.text || '').trim() || options.imageData))
+
+function syncSignPlacement() {
+  if (!isSign.value) return
+  options.placement = JSON.stringify({ page: signPage.value, ...signPlacement.value })
+}
+
+async function ensureSignPreview() {
+  if (!isSign.value || !files.value[0]) return
+  if (signPreview.value) return
+  try {
+    signPreview.value = await createPreview(files.value[0])
+    signPage.value = 1
+    syncSignPlacement()
+  } catch (err) {
+    processError.value = err.message
+  }
+}
+
+function signPoint(event) {
+  const rect = signStage.value?.getBoundingClientRect()
+  if (!rect) return null
+  return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height }
+}
+
+function startSignDrag(event, mode = 'move') {
+  if (!signStage.value) return
+  event.preventDefault()
+  const p = signPoint(event)
+  if (!p) return
+  signDrag.value = { mode, startX: p.x, startY: p.y, orig: { ...signPlacement.value } }
+  event.currentTarget.setPointerCapture?.(event.pointerId)
+}
+
+function onSignMove(event) {
+  if (!signDrag.value) return
+  const p = signPoint(event)
+  if (!p) return
+  const dx = p.x - signDrag.value.startX
+  const dy = p.y - signDrag.value.startY
+  const o = signDrag.value.orig
+  if (signDrag.value.mode === 'resize') {
+    const w = Math.max(0.06, Math.min(1 - o.x, o.w + dx))
+    const h = Math.max(0.04, Math.min(1 - o.y, o.h + dy))
+    signPlacement.value = { ...o, w, h }
+  } else {
+    const x = Math.max(0, Math.min(1 - o.w, o.x + dx))
+    const y = Math.max(0, Math.min(1 - o.h, o.y + dy))
+    signPlacement.value = { ...o, x, y }
+  }
+  syncSignPlacement()
+}
+
+function endSignDrag() {
+  signDrag.value = null
+}
+
+function resetSignPlacement() {
+  signPlacement.value = { x: 0.62, y: 0.82, w: 0.28, h: 0.1 }
+  syncSignPlacement()
+}
+
+watch(files, async (list) => {
+  if (isSign.value && list[0]) {
+    signPreview.value = null
+    signPage.value = 1
+    signPlacement.value = { x: 0.62, y: 0.82, w: 0.28, h: 0.1 }
+    await ensureSignPreview()
+  } else if (!list.length) {
+    signPreview.value = null
+  }
+})
+
+watch(signPage, () => { if (isSign.value) syncSignPlacement() })
 
 function formatKb(kb) {
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(kb)
@@ -57,6 +146,9 @@ function initOptions() {
   tool.value?.fields.forEach((field) => {
     options[field.key] = field.default ?? ''
   })
+  if (isSign.value) {
+    options.placement = JSON.stringify({ page: signPage.value, ...signPlacement.value })
+  }
 }
 
 function visibleFields() {
@@ -80,6 +172,9 @@ function resetAll() {
   processError.value = ''
   progress.value = 0
   clearResultPreview()
+  signPreview.value = null
+  signPage.value = 1
+  signPlacement.value = { x: 0.62, y: 0.82, w: 0.28, h: 0.1 }
   initOptions()
 }
 
@@ -369,7 +464,7 @@ onBeforeUnmount(clearResultPreview)
                   type="file"
                   class="w-full text-[11px] text-muted file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-2.5 file:py-1.5 file:text-[11px] file:font-medium file:text-content hover:file:border-border-strong"
                   :accept="field.accept"
-                  @change="readFileOption(field, $event)"
+                  @change="readFileOption(field, $event); if (isSign && field.key === 'imageData') ensureSignPreview()"
                 />
                 <p v-if="options[field.key]" class="mt-2 text-[11px] text-success">Gambar siap digunakan.</p>
               </div>
@@ -399,6 +494,62 @@ onBeforeUnmount(clearResultPreview)
               </div>
 
               <p v-if="field.hint" class="mt-1.5 text-[11px] text-muted">{{ field.hint }}</p>
+            </div>
+
+            <div v-if="isSign" class="mt-5 border-t border-border pt-5">
+              <div class="flex items-center justify-between gap-2">
+                <label class="label !mb-0">Tempatkan tanda tangan</label>
+                <button type="button" class="btn-ghost !px-2 !py-1 !text-[11px]" @click="resetSignPlacement">Reset posisi</button>
+              </div>
+              <p class="mt-1 text-[11px] text-muted">Geser (drag) kotak tanda tangan ke posisi mana pun pada halaman. Tarik sudut kanan bawah untuk mengubah ukuran.</p>
+
+              <div v-if="!files.length" class="mt-3 rounded-md bg-surface-2 px-3.5 py-3 text-[12px] text-muted">
+                Unggah PDF dulu untuk menampilkan halaman.
+              </div>
+              <div v-else class="mt-3">
+                <div class="mb-2 flex items-center gap-2">
+                  <label class="text-[11px] text-muted">Halaman</label>
+                  <select v-model.number="signPage" class="field !w-auto !py-1.5 !text-[12px]">
+                    <option v-for="n in (signPreview?.page_count || 1)" :key="n" :value="n">{{ n }}</option>
+                  </select>
+                  <span v-if="signPreview" class="text-[10px] text-muted">dari {{ signPreview.page_count }}</span>
+                </div>
+
+                <div class="rounded-lg border border-border bg-surface-2 p-2">
+                  <div
+                    v-if="signPreview"
+                    ref="signStage"
+                    class="relative mx-auto w-full max-w-[420px] select-none overflow-hidden rounded-sm bg-white shadow-pop"
+                    @pointermove="onSignMove"
+                    @pointerup="endSignDrag"
+                    @pointerleave="endSignDrag"
+                  >
+                    <img :src="pageUrl(signPreview.id, signPage, false)" :alt="`Halaman ${signPage}`" class="block h-auto w-full" draggable="false" />
+                    <div
+                      class="absolute border-2 border-accent bg-accent/10"
+                      :style="signBoxStyle"
+                      style="touch-action:none; cursor:move;"
+                      @pointerdown="startSignDrag($event, 'move')"
+                    >
+                      <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden p-1">
+                        <img v-if="options.imageData" :src="options.imageData" alt="Tanda tangan" class="max-h-full max-w-full object-contain" />
+                        <span v-else class="truncate px-1 text-[12px] font-semibold text-[#2a3f8f]" :style="{ fontSize: 'min(2.2vw, 18px)' }">
+                          {{ options.text || 'Tanda tangan' }}
+                        </span>
+                      </div>
+                      <div
+                        class="absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 rounded-sm border border-white bg-accent"
+                        style="cursor:nwse-resize; touch-action:none;"
+                        @pointerdown.stop="startSignDrag($event, 'resize')"
+                      ></div>
+                    </div>
+                  </div>
+                  <div v-else class="px-3 py-8 text-center text-[12px] text-muted">
+                    <button type="button" class="btn-secondary !py-2 !text-[12px]" @click="ensureSignPreview">Muat pratinjau halaman</button>
+                  </div>
+                </div>
+                <p class="mt-2 text-[10px] text-muted">Posisi disimpan dalam koordinat PDF (relatif halaman), jadi tetap akurat saat diproses.</p>
+              </div>
             </div>
 
             <div v-if="needsSelection" class="mt-5 border-t border-border pt-5">
