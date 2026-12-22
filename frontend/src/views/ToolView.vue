@@ -27,9 +27,11 @@ const processError = ref('')
 const needsSelection = computed(() => Boolean(tool.value?.needsPages || tool.value?.perFilePages))
 const isOrganize = computed(() => tool.value?.slug === 'organize')
 const isCompress = computed(() => tool.value?.slug === 'compress')
+const isRemove = computed(() => tool.value?.slug === 'remove')
 const sourceFile = computed(() => files.value[0] || null)
 const sourceKb = computed(() => (sourceFile.value?.size || 0) / 1024)
 const resultKb = computed(() => (result.value?.output?.size || 0) / 1024)
+const resultUrl = computed(() => result.value ? `/api/jobs/${result.value.jobId}/file` : '')
 
 function formatKb(kb) {
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(kb)
@@ -219,26 +221,50 @@ onMounted(initOptions)
               <button type="button" class="btn-secondary !py-2 !text-[12px]" @click="openPreview(files[0], 0)">
                 <Eye :size="14" /> {{ isOrganize ? 'Pratinjau & geser halaman' : 'Pratinjau & pilih halaman' }}
               </button>
-              <span v-if="needsSelection" class="text-[11px] text-muted">Pilih halaman yang ingin diproses.</span>
+              <span v-if="isRemove" class="text-[11px] text-muted">Centang halaman yang ingin disimpan. Halaman yang tidak dicentang akan dihapus.</span>
+              <span v-else-if="needsSelection" class="text-[11px] text-muted">Pilih halaman yang ingin diproses.</span>
               <span v-else-if="isOrganize" class="text-[11px] text-muted">Geser halaman di pratinjau atau isi "Urutan baru".</span>
             </div>
           </div>
 
-          <div v-else class="py-6 text-center">
-            <span class="mx-auto grid h-10 w-10 place-items-center rounded-full bg-success/10 text-success">
-              <Check :size="19" :stroke-width="2.5" />
-            </span>
-            <h2 class="mt-4 text-[16px] font-semibold">Berkas siap diunduh</h2>
-            <p class="mt-1 text-[12px] text-muted">{{ result.output.filename }} · {{ formatBytes(result.output.size) }}</p>
-            <p v-if="isCompress && sourceKb" class="mt-1 text-[11px] text-muted">
-              {{ formatKb(sourceKb) }} KB → {{ formatKb(resultKb) }} KB
-              <span class="font-mono text-success">({{ Math.round((resultKb / sourceKb) * 100) }}% dari ukuran awal)</span>
-            </p>
-            <div class="mt-5 flex flex-wrap justify-center gap-2">
-              <a class="btn-primary" :href="`/api/jobs/${result.jobId}/download`" download><Download :size="14" /> Unduh hasil</a>
-              <button type="button" class="btn-secondary" @click="resetAll"><RotateCcw :size="14" /> Proses file lain</button>
+          <div v-else class="py-4">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="flex items-start gap-3">
+                <span class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-success/10 text-success">
+                  <Check :size="19" :stroke-width="2.5" />
+                </span>
+                <div>
+                  <h2 class="text-[16px] font-semibold">Berkas siap</h2>
+                  <p class="mt-1 text-[12px] text-muted">{{ result.output.filename }} · {{ formatBytes(result.output.size) }}</p>
+                  <p v-if="isCompress && sourceKb" class="mt-1 text-[11px] text-muted">
+                    {{ formatKb(sourceKb) }} KB → {{ formatKb(resultKb) }} KB
+                    <span class="font-mono text-success">({{ Math.round((resultKb / sourceKb) * 100) }}% dari ukuran awal)</span>
+                  </p>
+                  <p v-if="isRemove" class="mt-1 text-[11px] text-muted">Pratinjau di bawah ini adalah hasil akhir. Halaman yang tidak dicentang sudah dihapus.</p>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a class="btn-primary !px-3 !py-2" :href="`/api/jobs/${result.jobId}/download`" download><Download :size="14" /> Unduh hasil</a>
+                <button type="button" class="btn-secondary !px-3 !py-2" @click="resetAll"><RotateCcw :size="14" /> Proses file lain</button>
+              </div>
             </div>
-            <p class="mt-4 text-[11px] text-muted">Tautan unduh otomatis nonaktif setelah 30 menit.</p>
+
+            <div class="mt-5 overflow-hidden rounded-lg border border-border bg-surface-2">
+              <div class="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
+                <span class="text-[11px] font-medium text-muted">Pratinjau hasil</span>
+                <span class="text-[10px] text-muted">Scroll untuk melihat semua halaman</span>
+              </div>
+              <iframe
+                v-if="result.output.filename.toLowerCase().endsWith('.pdf')"
+                :src="resultUrl"
+                class="h-[70vh] min-h-[420px] w-full bg-white"
+                title="Pratinjau hasil PDF"
+              />
+              <div v-else class="px-4 py-10 text-center text-[12px] text-muted">
+                Pratinjau tidak tersedia untuk format ini. Silakan unduh hasilnya.
+              </div>
+            </div>
+            <p class="mt-3 text-[11px] text-muted">Tautan unduh otomatis nonaktif setelah 30 menit.</p>
           </div>
 
           <div v-if="loading" class="mt-5">
@@ -335,12 +361,16 @@ onMounted(initOptions)
             </div>
 
             <div v-if="needsSelection" class="mt-5 border-t border-border pt-5">
-              <label class="label">Halaman dipilih</label>
+              <label class="label">{{ isRemove ? 'Halaman yang disimpan' : 'Halaman dipilih' }}</label>
               <div class="rounded-md bg-surface-2 px-3.5 py-3 text-[12px] text-muted">
                 <p v-if="tool.perFilePages">
                   <template v-for="(file, index) in files" :key="index">
                     <span class="block truncate">{{ file.name }}: {{ (perFilePages[index] || []).length }} halaman</span>
                   </template>
+                </p>
+                <p v-else-if="isRemove">
+                  {{ selectedPages.length ? `${selectedPages.length} halaman disimpan` : 'Belum ada halaman dipilih' }}
+                  <span class="mt-1 block text-[11px]">Halaman yang tidak dicentang akan dihapus.</span>
                 </p>
                 <p v-else>{{ selectedPages.length ? `${selectedPages.length} halaman dipilih` : 'Belum ada halaman dipilih' }}</p>
               </div>
@@ -373,6 +403,8 @@ onMounted(initOptions)
         :loading="previewState.loading"
         :reorderable="isOrganize"
         :order="options.order || ''"
+        :selection-label="isRemove ? 'disimpan' : 'dipilih'"
+        :selection-hint="isRemove ? 'Centang halaman yang ingin disimpan. Yang tidak dicentang akan dihapus.' : ''"
         @close="previewState.open = false"
         @apply="applySelection"
         @apply-order="applyOrder"

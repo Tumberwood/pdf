@@ -127,6 +127,18 @@ def download_job(job_id: str):
     )
 
 
+@app.get("/api/jobs/{job_id}/file")
+def view_job(job_id: str):
+    path = job_manager.download_path(job_id)
+    state = job_manager.get(job_id)
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        content_disposition_type="inline",
+        headers={"Content-Disposition": f'inline; filename="{state["output"]["filename"]}"'},
+    )
+
+
 @app.post("/api/preview")
 async def create_preview(file: UploadFile = File(...)):
     ext, _ = await validate_upload(file)

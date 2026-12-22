@@ -11,6 +11,8 @@ const props = defineProps({
   loading: { type: Boolean, default: false },
   reorderable: { type: Boolean, default: false },
   order: { type: String, default: '' },
+  selectionLabel: { type: String, default: 'dipilih' },
+  selectionHint: { type: String, default: '' },
 })
 const emit = defineEmits(['close', 'apply', 'apply-order'])
 
@@ -105,6 +107,7 @@ function onDrop(event, index) {
           <p class="text-[11px] text-muted">
             {{ preview?.page_count || 0 }} halaman · {{ reorderable ? 'Tarik kartu untuk mengubah urutan' : `Klik halaman untuk ${selectable ? 'memilih' : 'melihat'}` }}
           </p>
+          <p v-if="selectionHint && selectable" class="mt-1 text-[10px] text-accent">{{ selectionHint }}</p>
         </div>
         <button type="button" class="icon-btn" aria-label="Tutup pratinjau" @click="emit('close')"><X :size="17" /></button>
       </div>
@@ -164,7 +167,7 @@ function onDrop(event, index) {
         <p v-if="reorderable" class="min-w-0 truncate text-[11px] text-muted">
           Urutan: <span class="font-mono text-content">{{ draftOrder.join(', ') || '-' }}</span>
         </p>
-        <p v-else-if="selectable" class="text-[11px] text-muted">{{ draft.length }} dari {{ preview?.page_count || 0 }} halaman dipilih</p>
+        <p v-else-if="selectable" class="text-[11px] text-muted">{{ draft.length }} dari {{ preview?.page_count || 0 }} halaman {{ selectionLabel }}</p>
         <p v-else class="text-[11px] text-muted">Mode pratinjau</p>
         <div class="flex shrink-0 gap-2">
           <button type="button" class="btn-secondary !px-3 !py-2" @click="emit('close')">Tutup</button>

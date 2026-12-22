@@ -22,7 +22,7 @@ export const categories = [
       { slug: 'rotate', name: 'Putar PDF', desc: 'Putar seluruh atau sebagian halaman.', icon: RotateCw, keywords: 'rotasi putar', enabled: true, multiple: false, accept: '.pdf', fields: [
         { key: 'angle', label: 'Arah putaran', type: 'select', default: '90', options: [{ value: '90', label: '90 derajat kanan' }, { value: '180', label: '180 derajat' }, { value: '270', label: '90 derajat kiri' }] },
       ] },
-      { slug: 'remove', name: 'Hapus Halaman', desc: 'Buang halaman yang tidak diperlukan.', icon: Trash2, keywords: 'hapus delete', enabled: true, multiple: false, accept: '.pdf', needsPages: true, fields: [] },
+      { slug: 'remove', name: 'Hapus Halaman', desc: 'Pilih halaman yang ingin dipertahankan.', icon: Trash2, keywords: 'hapus delete', enabled: true, multiple: false, accept: '.pdf', needsPages: true, fields: [] },
       { slug: 'extract', name: 'Ekstrak Halaman', desc: 'Ambil halaman tertentu ke PDF baru.', icon: Copy, keywords: 'ekstrak ambil copy', enabled: true, multiple: false, accept: '.pdf', needsPages: true, fields: [] },
     ],
   },
