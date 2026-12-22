@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import {
   Check, CircleAlert, Download, Eye, LoaderCircle,
@@ -31,7 +31,8 @@ const isRemove = computed(() => tool.value?.slug === 'remove')
 const sourceFile = computed(() => files.value[0] || null)
 const sourceKb = computed(() => (sourceFile.value?.size || 0) / 1024)
 const resultKb = computed(() => (result.value?.output?.size || 0) / 1024)
-const resultUrl = computed(() => result.value ? `/api/jobs/${result.value.jobId}/file` : '')
+const resultUrl = ref('')
+const resultPreviewError = ref('')
 
 function formatKb(kb) {
   return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 }).format(kb)
@@ -64,6 +65,12 @@ function visibleFields() {
   })
 }
 
+function clearResultPreview() {
+  if (resultUrl.value && resultUrl.value.startsWith('blob:')) URL.revokeObjectURL(resultUrl.value)
+  resultUrl.value = ''
+  resultPreviewError.value = ''
+}
+
 function resetAll() {
   files.value = []
   selectedPages.value = []
@@ -71,6 +78,7 @@ function resetAll() {
   result.value = null
   processError.value = ''
   progress.value = 0
+  clearResultPreview()
   initOptions()
 }
 
@@ -127,8 +135,35 @@ function applyOrder(order) {
   previewState.open = false
 }
 
+async function loadResultPreview(response) {
+  clearResultPreview()
+  if (!response?.output?.filename?.toLowerCase().endsWith('.pdf')) return
+  try {
+    // Gunakan endpoint download yang sudah terbukti berfungsi, lalu tampilkan sebagai blob URL.
+    // Ini menghindari ketergantungan pada endpoint inline baru dan masalah SPA fallback/server lama.
+    const res = await fetch(`/api/jobs/${response.jobId}/download`)
+    if (!res.ok) throw new Error(`Preview gagal dimuat (${res.status})`)
+    const blob = await res.blob()
+    const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' })
+    resultUrl.value = URL.createObjectURL(pdfBlob)
+  } catch (err) {
+    resultPreviewError.value = err.message || 'Pratinjau gagal dimuat.'
+  }
+}
+
 async function process() {
   processError.value = ''
+  clearResultPreview()
+  if (needsSelection.value) {
+    if (isRemove.value && selectedPages.value.length === 0) {
+      processError.value = 'Pilih minimal satu halaman untuk dipertahankan.'
+      return
+    }
+    if (tool.value?.perFilePages && !files.value.every((_, i) => (perFilePages[i] || []).length > 0)) {
+      processError.value = 'Pilih minimal satu halaman untuk diproses.'
+      return
+    }
+  }
   progress.value = 4
   progressMessage.value = 'Mengunggah berkas'
   const payload = { ...options }
@@ -147,6 +182,7 @@ async function process() {
     })
     result.value = response
     progress.value = 100
+    await loadResultPreview(response)
   } catch (err) {
     processError.value = err.message || 'Pemrosesan gagal.'
     progress.value = 0
@@ -155,6 +191,7 @@ async function process() {
 
 watch(() => route.params.slug, resetAll, { immediate: true })
 onMounted(initOptions)
+onBeforeUnmount(clearResultPreview)
 </script>
 
 <template>
@@ -221,7 +258,7 @@ onMounted(initOptions)
               <button type="button" class="btn-secondary !py-2 !text-[12px]" @click="openPreview(files[0], 0)">
                 <Eye :size="14" /> {{ isOrganize ? 'Pratinjau & geser halaman' : 'Pratinjau & pilih halaman' }}
               </button>
-              <span v-if="isRemove" class="text-[11px] text-muted">Centang halaman yang ingin disimpan. Halaman yang tidak dicentang akan dihapus.</span>
+              <span v-if="isRemove" class="text-[11px] text-muted">Centang halaman yang ingin dipertahankan. Halaman yang tidak dicentang akan dihapus.</span>
               <span v-else-if="needsSelection" class="text-[11px] text-muted">Pilih halaman yang ingin diproses.</span>
               <span v-else-if="isOrganize" class="text-[11px] text-muted">Geser halaman di pratinjau atau isi "Urutan baru".</span>
             </div>
@@ -234,13 +271,13 @@ onMounted(initOptions)
                   <Check :size="19" :stroke-width="2.5" />
                 </span>
                 <div>
-                  <h2 class="text-[16px] font-semibold">Berkas siap</h2>
+                  <h2 class="text-[16px] font-semibold">{{ isRemove ? 'PDF berhasil diproses.' : 'Berkas siap' }}</h2>
                   <p class="mt-1 text-[12px] text-muted">{{ result.output.filename }} · {{ formatBytes(result.output.size) }}</p>
                   <p v-if="isCompress && sourceKb" class="mt-1 text-[11px] text-muted">
                     {{ formatKb(sourceKb) }} KB → {{ formatKb(resultKb) }} KB
                     <span class="font-mono text-success">({{ Math.round((resultKb / sourceKb) * 100) }}% dari ukuran awal)</span>
                   </p>
-                  <p v-if="isRemove" class="mt-1 text-[11px] text-muted">Pratinjau di bawah ini adalah hasil akhir. Halaman yang tidak dicentang sudah dihapus.</p>
+                  <p v-if="isRemove" class="mt-1 text-[11px] text-muted">Pratinjau di bawah ini adalah hasil akhir.</p>
                 </div>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -255,11 +292,14 @@ onMounted(initOptions)
                 <span class="text-[10px] text-muted">Scroll untuk melihat semua halaman</span>
               </div>
               <iframe
-                v-if="result.output.filename.toLowerCase().endsWith('.pdf')"
+                v-if="resultUrl"
                 :src="resultUrl"
                 class="h-[70vh] min-h-[420px] w-full bg-white"
                 title="Pratinjau hasil PDF"
               />
+              <div v-else-if="resultPreviewError" class="px-4 py-10 text-center text-[12px] text-muted">
+                {{ resultPreviewError }} Gunakan tombol "Unduh hasil".
+              </div>
               <div v-else class="px-4 py-10 text-center text-[12px] text-muted">
                 Pratinjau tidak tersedia untuk format ini. Silakan unduh hasilnya.
               </div>
@@ -361,7 +401,7 @@ onMounted(initOptions)
             </div>
 
             <div v-if="needsSelection" class="mt-5 border-t border-border pt-5">
-              <label class="label">{{ isRemove ? 'Halaman yang disimpan' : 'Halaman dipilih' }}</label>
+              <label class="label">{{ isRemove ? 'Halaman yang dipertahankan' : 'Halaman dipilih' }}</label>
               <div class="rounded-md bg-surface-2 px-3.5 py-3 text-[12px] text-muted">
                 <p v-if="tool.perFilePages">
                   <template v-for="(file, index) in files" :key="index">
@@ -369,7 +409,7 @@ onMounted(initOptions)
                   </template>
                 </p>
                 <p v-else-if="isRemove">
-                  {{ selectedPages.length ? `${selectedPages.length} halaman disimpan` : 'Belum ada halaman dipilih' }}
+                  {{ selectedPages.length ? `${selectedPages.length} halaman dipertahankan` : 'Belum ada halaman dipilih' }}
                   <span class="mt-1 block text-[11px]">Halaman yang tidak dicentang akan dihapus.</span>
                 </p>
                 <p v-else>{{ selectedPages.length ? `${selectedPages.length} halaman dipilih` : 'Belum ada halaman dipilih' }}</p>
@@ -403,8 +443,8 @@ onMounted(initOptions)
         :loading="previewState.loading"
         :reorderable="isOrganize"
         :order="options.order || ''"
-        :selection-label="isRemove ? 'disimpan' : 'dipilih'"
-        :selection-hint="isRemove ? 'Centang halaman yang ingin disimpan. Yang tidak dicentang akan dihapus.' : ''"
+        :selection-label="isRemove ? 'dipertahankan' : 'dipilih'"
+        :selection-hint="isRemove ? 'Centang halaman yang ingin dipertahankan. Halaman yang tidak dicentang akan dihapus.' : ''"
         @close="previewState.open = false"
         @apply="applySelection"
         @apply-order="applyOrder"
