@@ -28,6 +28,23 @@ def _clamp(v: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, v))
 
 
+def _parse_color(value: object, default: tuple[float, float, float] = (0.1, 0.2, 0.55)) -> tuple[float, float, float]:
+    if not isinstance(value, str):
+        return default
+    v = value.strip().lstrip("#")
+    if len(v) == 3:
+        v = "".join(ch * 2 for ch in v)
+    if len(v) != 6:
+        return default
+    try:
+        r = int(v[0:2], 16) / 255.0
+        g = int(v[2:4], 16) / 255.0
+        b = int(v[4:6], 16) / 255.0
+    except ValueError:
+        return default
+    return (r, g, b)
+
+
 def _placement_rect(page_rect: fitz.Rect, placement: dict) -> fitz.Rect:
     # placement values are ratios (0..1) relative to page size, y from top.
     try:
@@ -66,6 +83,7 @@ def run(inputs: list[Path], options: dict, output_dir: Path, progress: Progress 
         raise ToolError("Ukuran font tidak valid.", "invalid_option") from exc
     if font_size < 8 or font_size > 72:
         raise ToolError("Ukuran font di luar rentang.", "invalid_option")
+    color = _parse_color(options.get("color"), (0.1, 0.2, 0.55))
 
     placement = None
     raw_placement = options.get("placement")
@@ -108,7 +126,7 @@ def run(inputs: list[Path], options: dict, output_dir: Path, progress: Progress 
                     text,
                     fontname="helv",
                     fontsize=effective_font,
-                    color=(0.1, 0.2, 0.55),
+                    color=color,
                     overlay=True,
                 )
             progress(85, "Menandatangani halaman")

@@ -48,6 +48,7 @@ const signPadDrawing = ref(false)
 const signPadHasInk = ref(false)
 const signPadDirty = ref(false)
 const signSource = ref('draw') // 'draw' | 'upload'
+const signColors = ['#1e3a8a', '#111827', '#0f766e', '#b91c1c', '#7c3aed']
 
 const signBoxStyle = computed(() => ({
   left: `${signPlacement.value.x * 100}%`,
@@ -137,7 +138,7 @@ function setupSignPad(clear = false) {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   ctx.lineWidth = 2.4
-  ctx.strokeStyle = '#1e3a8a'
+  ctx.strokeStyle = options.color || '#1e3a8a'
   if (clear) {
     ctx.clearRect(0, 0, width, height)
     signPadHasInk.value = false
@@ -163,6 +164,7 @@ function startSignDraw(event) {
   if (!canvas || !ctx || !p) return
   event.preventDefault()
   setupSignPad(false)
+  ctx.strokeStyle = options.color || '#1e3a8a'
   signPadDrawing.value = true
   signPadDirty.value = true
   ctx.beginPath()
@@ -201,6 +203,12 @@ function clearSignPad() {
     options.imageData = ''
   }
   // if an uploaded image is active, keep it; user can re-draw to replace
+}
+
+function setSignColor(color) {
+  options.color = color
+  // update canvas stroke for next strokes; existing drawing keeps its color
+  nextTick(() => setupSignPad(false))
 }
 
 function applyDrawnSignature() {
@@ -573,6 +581,15 @@ onBeforeUnmount(clearResultPreview)
                 :max="field.max"
               />
 
+              <div v-else-if="field.type === 'color'" class="flex items-center gap-3">
+                <input
+                  v-model="options[field.key]"
+                  type="color"
+                  class="h-9 w-14 cursor-pointer rounded-md border border-border bg-surface p-1"
+                />
+                <span class="font-mono text-[11px] text-muted">{{ options[field.key] || field.default }}</span>
+              </div>
+
               <div v-else-if="field.type === 'file'" class="rounded-md border border-dashed border-border bg-surface-2/50 px-3.5 py-3">
                 <input
                   type="file"
@@ -619,6 +636,20 @@ onBeforeUnmount(clearResultPreview)
                 </div>
               </div>
               <p class="mt-1 text-[11px] text-muted">Gambar tanda tangan Anda langsung di kanvas ini. Hasilnya otomatis dipakai sebagai tanda tangan (bisa dipakai tanpa upload foto).</p>
+
+              <div class="mt-3 flex flex-wrap items-center gap-2">
+                <span class="text-[11px] text-muted">Warna cepat:</span>
+                <button
+                  v-for="c in signColors"
+                  :key="c"
+                  type="button"
+                  class="h-6 w-6 rounded-full border-2 transition-transform hover:scale-105"
+                  :class="options.color === c ? 'border-accent ring-2 ring-accent/20' : 'border-white shadow-sm'"
+                  :style="{ backgroundColor: c }"
+                  :aria-label="`Pilih warna ${c}`"
+                  @click="setSignColor(c)"
+                ></button>
+              </div>
 
               <div class="mt-3 rounded-lg border border-border bg-white p-2">
                 <canvas
@@ -676,7 +707,7 @@ onBeforeUnmount(clearResultPreview)
                     >
                       <div class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden p-1">
                         <img v-if="options.imageData" :src="options.imageData" alt="Tanda tangan" class="max-h-full max-w-full object-contain" />
-                        <span v-else class="truncate px-1 text-[12px] font-semibold text-[#2a3f8f]" :style="{ fontSize: 'min(2.2vw, 18px)' }">
+                        <span v-else class="truncate px-1 text-[12px] font-semibold" :style="{ fontSize: 'min(2.2vw, 18px)', color: options.color || '#1e3a8a' }">
                           {{ options.text || 'Tanda tangan' }}
                         </span>
                       </div>
