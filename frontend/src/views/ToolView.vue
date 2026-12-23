@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import {
   Check, CircleAlert, Download, Eye, LoaderCircle,
@@ -42,6 +42,12 @@ const signStage = ref(null)
 const signPlacement = ref({ x: 0.62, y: 0.82, w: 0.28, h: 0.1 })
 const signDrag = ref(null)
 const signImageNatural = ref({ w: 1, h: 1 })
+
+const signPad = ref(null)
+const signPadDrawing = ref(false)
+const signPadHasInk = ref(false)
+const signPadDirty = ref(false)
+const signSource = ref('draw') // 'draw' | 'upload'
 
 const signBoxStyle = computed(() => ({
   left: `${signPlacement.value.x * 100}%`,
@@ -111,6 +117,110 @@ function resetSignPlacement() {
   syncSignPlacement()
 }
 
+function setupSignPad(clear = false) {
+  const canvas = signPad.value
+  if (!canvas) return
+  const ratio = window.devicePixelRatio || 1
+  const rect = canvas.getBoundingClientRect()
+  const width = Math.max(280, Math.floor(rect.width || 520))
+  const height = 180
+  const nextW = Math.floor(width * ratio)
+  const nextH = Math.floor(height * ratio)
+  if (canvas.width !== nextW || canvas.height !== nextH) {
+    canvas.width = nextW
+    canvas.height = nextH
+  }
+  canvas.style.height = `${height}px`
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 2.4
+  ctx.strokeStyle = '#1e3a8a'
+  if (clear) {
+    ctx.clearRect(0, 0, width, height)
+    signPadHasInk.value = false
+    signPadDirty.value = false
+  }
+}
+
+function signPadPos(event) {
+  const canvas = signPad.value
+  if (!canvas) return null
+  const rect = canvas.getBoundingClientRect()
+  return {
+    x: event.clientX - rect.left,
+    y: event.clientY - rect.top,
+  }
+}
+
+function startSignDraw(event) {
+  if (!isSign.value) return
+  const canvas = signPad.value
+  const ctx = canvas?.getContext('2d')
+  const p = signPadPos(event)
+  if (!canvas || !ctx || !p) return
+  event.preventDefault()
+  setupSignPad(false)
+  signPadDrawing.value = true
+  signPadDirty.value = true
+  ctx.beginPath()
+  ctx.moveTo(p.x, p.y)
+  canvas.setPointerCapture?.(event.pointerId)
+}
+
+function drawSign(event) {
+  if (!signPadDrawing.value) return
+  const canvas = signPad.value
+  const ctx = canvas?.getContext('2d')
+  const p = signPadPos(event)
+  if (!canvas || !ctx || !p) return
+  ctx.lineTo(p.x, p.y)
+  ctx.stroke()
+  signPadHasInk.value = true
+}
+
+function endSignDraw(event) {
+  if (!signPadDrawing.value) return
+  signPadDrawing.value = false
+  const canvas = signPad.value
+  if (canvas && event?.pointerId != null) {
+    try { canvas.releasePointerCapture(event.pointerId) } catch {}
+  }
+  if (signPadHasInk.value) {
+    applyDrawnSignature()
+  }
+}
+
+function clearSignPad() {
+  setupSignPad(true)
+  signPadHasInk.value = false
+  signPadDirty.value = false
+  if (signSource.value === 'draw' || !options.imageData) {
+    options.imageData = ''
+  }
+  // if an uploaded image is active, keep it; user can re-draw to replace
+}
+
+function applyDrawnSignature() {
+  const canvas = signPad.value
+  if (!canvas || !signPadHasInk.value) return
+  // export trimmed-ish by using the canvas as-is (transparent PNG)
+  options.imageData = canvas.toDataURL('image/png')
+  signSource.value = 'draw'
+}
+
+function useDrawnSignature() {
+  signSource.value = 'draw'
+  if (signPadHasInk.value) applyDrawnSignature()
+  nextTick(() => setupSignPad(false))
+}
+
+function useUploadedSignature() {
+  signSource.value = 'upload'
+}
+
 watch(files, async (list) => {
   if (isSign.value && list[0]) {
     signPreview.value = null
@@ -148,6 +258,7 @@ function initOptions() {
   })
   if (isSign.value) {
     options.placement = JSON.stringify({ page: signPage.value, ...signPlacement.value })
+    nextTick(() => setupSignPad(true))
   }
 }
 
@@ -175,6 +286,9 @@ function resetAll() {
   signPreview.value = null
   signPage.value = 1
   signPlacement.value = { x: 0.62, y: 0.82, w: 0.28, h: 0.1 }
+  signPadHasInk.value = false
+  signPadDirty.value = false
+  signSource.value = 'draw'
   initOptions()
 }
 
@@ -464,9 +578,10 @@ onBeforeUnmount(clearResultPreview)
                   type="file"
                   class="w-full text-[11px] text-muted file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-2.5 file:py-1.5 file:text-[11px] file:font-medium file:text-content hover:file:border-border-strong"
                   :accept="field.accept"
-                  @change="readFileOption(field, $event); if (isSign && field.key === 'imageData') ensureSignPreview()"
+                  @change="readFileOption(field, $event); if (isSign && field.key === 'imageData') { signSource = 'upload'; ensureSignPreview(); }"
                 />
-                <p v-if="options[field.key]" class="mt-2 text-[11px] text-success">Gambar siap digunakan.</p>
+                <p v-if="options[field.key] && signSource === 'upload'" class="mt-2 text-[11px] text-success">Gambar upload siap digunakan.</p>
+                <p v-else-if="options[field.key] && signSource === 'draw'" class="mt-2 text-[11px] text-success">Tanda tangan dari kanvas siap digunakan.</p>
               </div>
 
               <div v-else-if="field.type === 'radio'">
@@ -498,10 +613,38 @@ onBeforeUnmount(clearResultPreview)
 
             <div v-if="isSign" class="mt-5 border-t border-border pt-5">
               <div class="flex items-center justify-between gap-2">
-                <label class="label !mb-0">Tempatkan tanda tangan</label>
-                <button type="button" class="btn-ghost !px-2 !py-1 !text-[11px]" @click="resetSignPlacement">Reset posisi</button>
+                <label class="label !mb-0">Gambar tanda tangan</label>
+                <div class="flex items-center gap-2">
+                  <button type="button" class="btn-ghost !px-2 !py-1 !text-[11px]" @click="clearSignPad">Hapus</button>
+                </div>
               </div>
-              <p class="mt-1 text-[11px] text-muted">Geser (drag) kotak tanda tangan ke posisi mana pun pada halaman. Tarik sudut kanan bawah untuk mengubah ukuran.</p>
+              <p class="mt-1 text-[11px] text-muted">Gambar tanda tangan Anda langsung di kanvas ini. Hasilnya otomatis dipakai sebagai tanda tangan (bisa dipakai tanpa upload foto).</p>
+
+              <div class="mt-3 rounded-lg border border-border bg-white p-2">
+                <canvas
+                  ref="signPad"
+                  class="block w-full rounded-md border border-dashed border-border bg-white"
+                  style="touch-action: none; cursor: crosshair; height: 180px;"
+                  @pointerdown="startSignDraw"
+                  @pointermove="drawSign"
+                  @pointerup="endSignDraw"
+                  @pointerleave="endSignDraw"
+                ></canvas>
+                <div class="mt-2 flex items-center justify-between gap-2">
+                  <p class="text-[10px] text-muted">
+                    <span v-if="signPadHasInk" class="text-success">Tanda tangan kanvas siap dipakai.</span>
+                    <span v-else>Gunakan mouse atau sentuhan untuk menggambar.</span>
+                  </p>
+                  <button v-if="signPadHasInk" type="button" class="btn-ghost !px-2 !py-1 !text-[11px]" @click="useDrawnSignature">Pakai tanda tangan ini</button>
+                </div>
+              </div>
+
+              <div class="mt-5 border-t border-border pt-5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="label !mb-0">Tempatkan tanda tangan</label>
+                  <button type="button" class="btn-ghost !px-2 !py-1 !text-[11px]" @click="resetSignPlacement">Reset posisi</button>
+                </div>
+                <p class="mt-1 text-[11px] text-muted">Geser (drag) kotak tanda tangan ke posisi mana pun pada halaman. Tarik sudut kanan bawah untuk mengubah ukuran.</p>
 
               <div v-if="!files.length" class="mt-3 rounded-md bg-surface-2 px-3.5 py-3 text-[12px] text-muted">
                 Unggah PDF dulu untuk menampilkan halaman.
@@ -549,6 +692,7 @@ onBeforeUnmount(clearResultPreview)
                   </div>
                 </div>
                 <p class="mt-2 text-[10px] text-muted">Posisi disimpan dalam koordinat PDF (relatif halaman), jadi tetap akurat saat diproses.</p>
+              </div>
               </div>
             </div>
 

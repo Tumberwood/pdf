@@ -90,9 +90,9 @@ export const categories = [
         { key: 'ownerPassword', label: 'Password pemilik (opsional)', type: 'password', placeholder: 'Untuk akses penuh' },
       ] },
       { slug: 'unlock', name: 'Buka Kunci PDF', desc: 'Hapus proteksi PDF. Password hanya diperlukan jika file memang terenkripsi.', icon: KeyRound, keywords: 'unlock buka kunci password', enabled: true, multiple: false, accept: '.pdf', fields: [{ key: 'password', label: 'Password PDF (jika diminta)', type: 'password', placeholder: 'Kosongkan jika PDF tidak pakai password buka' }] },
-      { slug: 'sign', name: 'Tanda Tangan', desc: 'Buat tanda tangan, lalu tempatkan bebas di halaman PDF.', icon: PenLine, keywords: 'tanda tangan sign drag drop', enabled: true, multiple: false, accept: '.pdf', fields: [
+      { slug: 'sign', name: 'Tanda Tangan', desc: 'Buat atau gambar tanda tangan, lalu tempatkan bebas di halaman PDF.', icon: PenLine, keywords: 'tanda tangan sign drag drop gambar canvas', enabled: true, multiple: false, accept: '.pdf', fields: [
         { key: 'text', label: 'Nama / teks tanda tangan', type: 'text', placeholder: 'Nama Anda' },
-        { key: 'imageData', label: 'Gambar tanda tangan (opsional)', type: 'file', accept: '.png,.jpg,.jpeg' },
+        { key: 'imageData', label: 'Upload gambar tanda tangan (opsional)', type: 'file', accept: '.png,.jpg,.jpeg' },
         { key: 'fontSize', label: 'Ukuran teks', type: 'number', default: 20, min: 8, max: 72 },
       ] },
       { slug: 'crop', name: 'Potong PDF', desc: 'Sesuaikan batas halaman dokumen.', icon: Crop, keywords: 'crop potong margin', enabled: true, multiple: false, accept: '.pdf', fields: [
